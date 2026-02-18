@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qhoror - Mendaki Gunung Horor</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: black; }
+        canvas { display: block; }
+        #winMessage { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: red; font-size: 24px; font-family: Arial; display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div id="winMessage">Selamat! Anda mencapai puncak Qhoror... tapi apa yang menunggu di sana?</div>
+    <audio id="horrorSound" src="horror-sound.mp3" preload="auto"></audio> <!-- Ganti dengan file audio horor Anda -->
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const winMessage = document.getElementById('winMessage');
+        const horrorSound = document.getElementById('horrorSound');
+
+        // Pemain
+        let player = { x: 400, y: 550, width: 20, height: 20, color: 'red', jump: false, jumpHeight: 0 };
+        let keys = {};
+
+        // Pos (checkpoint)
+        const posList = [
+            { x: 200, y: 500, radius: 15, reached: false },
+            { x: 300, y: 400, radius: 15, reached: false },
+            { x: 500, y: 300, radius: 15, reached: false },
+            { x: 600, y: 200, radius: 15, reached: false },
+            { x: 400, y: 100, radius: 15, reached: false }
+        ];
+        let currentPosIndex = 0;
+
+        // Fungsi gambar gunung (background sederhana)
+        function drawMountain() {
+            ctx.fillStyle = 'gray';
+            ctx.fillRect(0, 400, 800, 200); // Dasar gunung
+            ctx.fillStyle = 'darkgray';
+            ctx.beginPath();
+            ctx.moveTo(0, 400);
+            ctx.lineTo(400, 100);
+            ctx.lineTo(800, 400);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Fungsi gambar pemain
+        function drawPlayer() {
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x - player.width/2, player.y - player.height/2 - player.jumpHeight, player.width, player.height);
+        }
+
+        // Fungsi gambar pos
+        function drawPos() {
+            posList.forEach((pos, index) => {
+                ctx.fillStyle = pos.reached ? 'green' : 'yellow';
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, pos.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // Fungsi efek horor (cahaya berkedip)
+        function playHorrorEffect(pos) {
+            horrorSound.play();
+            let flicker = setInterval(() => {
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }, 100);
+            setTimeout(() => clearInterval(flicker), 2000);
+        }
+
+        // Fungsi cek pos
+        function checkPos() {
+            const pos = posList[currentPosIndex];
+            if (!pos.reached) {
+                const dist = Math.sqrt((player.x - pos.x)**2 + (player.y - pos.y)**2);
+                if (dist < 30) { // Jarak dekat
+                    pos.reached = true;
+                    playHorrorEffect(pos);
+                    currentPosIndex++;
+                    if (currentPosIndex >= posList.length) {
+                        winMessage.style.display = 'block';
+                        setTimeout(() => winMessage.style.display = 'none', 5000);
+                    }
+                }
+            }
+        }
+
+        // Fungsi update game
+        function update() {
+            // Gerakan
+            if (keys['KeyW']) player.y -= 2; // Maju (atas)
+            if (keys['KeyS']) player.y += 2; // Mundur (bawah)
+            if (keys['KeyA']) player.x -= 2; // Belok kiri
+            if (keys['KeyD']) player.x += 2; // Belok kanan
+            if (keys['Space'] && !player.jump) {
+                player.jump = true;
+                player.jumpHeight = 20;
+                setTimeout(() => { player.jump = false; player.jumpHeight = 0; }, 500); // Loncat
+            }
+
+            // Batas canvas
+            player.x = Math.max(0, Math.min(canvas.width, player.x));
+            player.y = Math.max(0, Math.min(canvas.height, player.y));
+
+            checkPos();
+        }
+
+        // Fungsi render
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawMountain();
+            drawPos();
+            drawPlayer();
+        }
+
+        // Loop game
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Event listener
+        document.addEventListener('keydown', (e) => keys[e.code] = true);
+        document.addEventListener('keyup', (e) => keys[e.code] = false);
+
+        gameLoop();
+    </script>
+</body>
+</html>
